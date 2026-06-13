@@ -22,61 +22,82 @@
     }
 
     /* ── Title bar: drag region, native traffic lights live at the left ── */
+    /* ── Native macOS toolbar: minimal, just tabs + new + stats + settings ── */
     #bar {
-      height: 36px; flex: 0 0 36px;
+      height: 38px; flex: 0 0 38px;
       display: flex; align-items: center;
-      padding: 0 12px 0 76px;           /* left space clears the traffic lights */
+      padding: 0 10px 0 78px;           /* left space clears the traffic lights */
       -webkit-app-region: drag;
       border-bottom: 1px solid var(--line);
-      gap: 4px;
+      gap: 6px;
     }
-    #tabs { display: flex; gap: 4px; -webkit-app-region: no-drag; overflow: hidden; }
+    #tabs { display: flex; gap: 2px; -webkit-app-region: no-drag; overflow: hidden; }
     .tab {
       display: flex; align-items: center; gap: 6px;
-      height: 24px; padding: 0 10px;
-      border-radius: 6px;
+      height: 26px; padding: 0 9px 0 11px;
+      border-radius: 7px;
       background: var(--tab-off);
       color: var(--ink-dim);
-      font-size: 11.5px; white-space: nowrap;
-      cursor: default; user-select: none;
-      transition: background 0.12s ease, color 0.12s ease;
+      font-size: 12px; font-weight: 500; letter-spacing: 0.1px;
+      white-space: nowrap; cursor: default; user-select: none;
+      transition: background 0.14s ease, color 0.14s ease;
     }
+    .tab:hover { background: rgba(255,255,255,0.06); color: var(--ink); }
     .tab.on { background: var(--tab-on); color: var(--ink); }
     .tab .x {
-      width: 14px; height: 14px; border-radius: 4px;
-      display: none; align-items: center; justify-content: center;
-      font-size: 12px; line-height: 1;
+      width: 15px; height: 15px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; line-height: 1; opacity: 0;
+      transition: opacity 0.12s, background 0.12s;
     }
-    .tab:hover .x { display: flex; }
-    .tab .x:hover { background: rgba(255,255,255,0.18); }
-    #newtab {
-      width: 24px; height: 24px; border-radius: 6px;
+    .tab:hover .x { opacity: 0.6; }
+    .tab .x:hover { opacity: 1; background: rgba(255,255,255,0.16); }
+    /* Only one tab open → nothing to close down to, so hide its × entirely */
+    #tabs.single .x { display: none; }
+
+    /* Icon buttons — native toolbar style */
+    .iconbtn, #newtab, #gear {
+      -webkit-app-region: no-drag;
+      display: flex; align-items: center; justify-content: center;
+      width: 26px; height: 26px; border-radius: 7px;
       border: none; background: transparent; color: var(--ink-dim);
-      font-size: 15px; cursor: default; -webkit-app-region: no-drag;
+      cursor: default; transition: background 0.14s, color 0.14s;
     }
-    #newtab:hover { background: var(--tab-on); color: var(--ink); }
+    #newtab:hover, #gear:hover { background: var(--tab-on); color: var(--ink); }
+    #newtab:active, #gear:active { background: rgba(255,255,255,0.20); }
 
     #spacer { flex: 1; }
-    #controls {
-      display: flex; align-items: center; gap: 10px;
-      -webkit-app-region: no-drag; color: var(--ink-dim);
+    #controls { display: flex; align-items: center; gap: 8px; -webkit-app-region: no-drag; }
+    /* Compact resource readout: CPU · RAM · PID */
+    #stats {
+      font: 10.5px ui-monospace, "SF Mono", Menlo, monospace;
+      color: var(--ink-dim);
+      letter-spacing: 0.1px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;  /* numbers don't jitter as they change */
     }
-    #controls label { display: flex; align-items: center; gap: 5px; font-size: 11px; }
-    /* macOS-style mini switch */
-    .switch { position: relative; width: 26px; height: 16px; }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .knob {
-      position: absolute; inset: 0; border-radius: 8px;
-      background: rgba(255,255,255,0.22); transition: background 0.15s;
+    #stats .ro { user-select: none; -webkit-user-select: none; }
+    #stats .pid {
+      user-select: text; -webkit-user-select: text; cursor: text;
+      border-radius: 3px; padding: 0 1px;
     }
-    .knob::after {
-      content: ""; position: absolute; top: 2px; left: 2px;
-      width: 12px; height: 12px; border-radius: 50%;
-      background: #fff; transition: transform 0.15s;
+    #stats .pid:hover { color: var(--ink); }
+    /* Compact icon segmented control in the toolbar */
+    #stickseg {
+      display: flex; gap: 1px; -webkit-app-region: no-drag;
+      background: rgba(255,255,255,0.07); border-radius: 7px; padding: 2px;
     }
-    .switch input:checked + .knob { background: var(--accent); }
-    .switch input:checked + .knob::after { transform: translateX(10px); }
-    #fade { width: 70px; accent-color: var(--accent); }
+    #stickseg button {
+      display: flex; align-items: center; justify-content: center;
+      width: 24px; height: 22px; border-radius: 5px;
+      border: none; background: transparent; color: var(--ink-dim);
+      cursor: default; transition: background 0.13s, color 0.13s;
+    }
+    #stickseg button:hover { color: var(--ink); }
+    #stickseg button.on { background: var(--accent); color: #fff; }
+    #fade {
+      width: 64px; accent-color: var(--accent); -webkit-app-region: no-drag;
+    }
 
     /* ── Find bar (Cmd+F) ── */
     #findbar {
@@ -99,21 +120,45 @@
     }
     #findbar button:hover { background: var(--tab-on); color: var(--ink); }
 
-    #term { flex: 1; min-height: 0; padding: 6px 10px 10px; }
+    #term { flex: 1; min-height: 0; position: relative; }
+    /* One pane per tab, stacked in the same spot; only the active one is shown. */
+    .pane { position: absolute; inset: 0; padding: 6px 10px 10px; }
     .xterm, .xterm-viewport { background: transparent !important; }
   </style>
 </head>
 <body>
   <div id="bar">
     <div id="tabs"></div>
-    <button id="newtab" title="New Terminal ⌘⇧`">+</button>
+    <button id="newtab" title="New Terminal ⌘⇧`" aria-label="New Terminal">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+        <path d="M6.5 2.2v8.6M2.2 6.5h8.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+    </button>
     <div id="spacer"></div>
     <div id="controls">
-      <label title="Snap to top of current screen">
-        stick
-        <span class="switch"><input id="stick" type="checkbox" checked /><span class="knob"></span></span>
-      </label>
+      <span id="stats" title="Active shell — CPU · RAM · PID">—</span>
+      <!-- Quick window-behavior segmented control (applies instantly) -->
+      <div id="stickseg" role="group" title="Window behavior">
+        <button data-mode="float" title="Float — pinned above all apps">
+          <!-- pushpin: the universal 'keep on top' metaphor -->
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.7 1.8l4.5 4.5-1.7 1-.7-.7-2.8 2.8.5 3-1 1-2.6-2.6-3 3-.6-.6 3-3L4.1 7l1-1 3 .5L10.9 3.7l-.7-.7 1-1.2z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>
+        </button>
+        <button data-mode="overlay" title="Overlay — floats over Spaces, not pinned">
+          <!-- picture-in-picture: a small window nested over a big one -->
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.8" y="2.6" width="12.4" height="9.6" rx="1.4" stroke="currentColor" stroke-width="1.1"/><rect x="7.6" y="7.4" width="5.4" height="3.6" rx="0.9" fill="currentColor"/></svg>
+        </button>
+        <button data-mode="normal" title="Normal — regular app window">
+          <!-- plain window with a title bar -->
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.3" y="3.3" width="11.4" height="9.4" rx="1.4" stroke="currentColor" stroke-width="1.1"/><path d="M2.3 6h11.4" stroke="currentColor" stroke-width="1.1"/></svg>
+        </button>
+      </div>
       <input id="fade" type="range" min="25" max="100" value="100" title="Window opacity" />
+      <button id="gear" title="Settings & Shortcuts (⌘/)" aria-label="Settings">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M8 5.4a2.6 2.6 0 100 5.2 2.6 2.6 0 000-5.2z" stroke="currentColor" stroke-width="1.1"/>
+          <path d="M8 1.4l.5 1.6a5.3 5.3 0 011.4.6l1.5-.8 1.1 1.1-.8 1.5q.36.65.6 1.4l1.6.5v1.6l-1.6.5a5.3 5.3 0 01-.6 1.4l.8 1.5-1.1 1.1-1.5-.8a5.3 5.3 0 01-1.4.6L8 14.6l-.5-1.6a5.3 5.3 0 01-1.4-.6l-1.5.8-1.1-1.1.8-1.5a5.3 5.3 0 01-.6-1.4L1.4 8.8V7.2l1.6-.5q.24-.75.6-1.4l-.8-1.5 1.1-1.1 1.5.8a5.3 5.3 0 011.4-.6L8 1.4z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
+        </svg>
+      </button>
     </div>
   </div>
 
@@ -131,6 +176,7 @@
     const { Terminal } = require("@xterm/xterm");
     const { FitAddon } = require("@xterm/addon-fit");
     const { SearchAddon } = require("@xterm/addon-search");
+    const { WebglAddon } = require("@xterm/addon-webgl");
 
     const termHost = document.getElementById("term");
     const tabsEl = document.getElementById("tabs");
@@ -158,38 +204,84 @@
       term.loadAddon(search);
 
       term.onData((d) => ipcRenderer.send("pty:input", { id, data: d }));
-      // iTerm2-style: selecting copies, right-click pastes
-      term.onSelectionChange(() => { const s = term.getSelection(); if (s) clipboard.writeText(s); });
+
+      // Each tab gets its OWN permanent container; we open the terminal into it
+      // exactly once and switch tabs by toggling display — never tear down the DOM.
+      // Open into a VISIBLE pane so xterm can measure it; show(id) below sets the
+      // final visibility. (Opening into a display:none element breaks the renderer.)
+      const pane = document.createElement("div");
+      pane.className = "pane";
+      termHost.appendChild(pane);
+      term.open(pane);
+
+      // GPU-accelerated rendering for smooth scrolling on heavy output (agents
+      // dump a lot). WebGL can fail on some GPUs / lose its context, so load it
+      // defensively and fall back to the default renderer on any error.
+      try {
+        const webgl = new WebglAddon();
+        webgl.onContextLoss(() => webgl.dispose());  // drop back to default if the GPU context dies
+        term.loadAddon(webgl);
+      } catch { /* no WebGL → xterm uses its default renderer */ }
+
+      // Copy on mouse-up after a real selection — avoids clobbering the clipboard
+      // on stray drags / programmatic selection changes.
+      pane.addEventListener("mouseup", () => {
+        const s = term.getSelection();
+        if (s) clipboard.writeText(s);
+      });
 
       const el = document.createElement("div");
       el.className = "tab";
-      el.innerHTML = `<span>zsh ${id}</span><span class="x">×</span>`;
-      el.onclick = (e) => e.target.className === "x" ? closeTab(id) : show(id);
+      el.innerHTML = `<span class="label"></span><span class="x" title="Close">×</span>`;
+      el.onclick = (e) => e.target.closest(".x") ? closeTab(id) : show(id);
       tabsEl.appendChild(el);
 
-      tabs.set(id, { term, fit, search, el });
+      tabs.set(id, { term, fit, search, el, pane });
+      renumberTabs();
       show(id);
+    }
+
+    // Label tabs by POSITION (zsh 1, 2, 3…) rather than the ever-incrementing pty
+    // id, so closing a tab doesn't leave gaps. Also hide the close button when only
+    // one tab remains — there's nothing to close down to.
+    function renumberTabs() {
+      let n = 0;
+      tabs.forEach((t) => {
+        n++;
+        t.el.querySelector(".label").textContent = `zsh ${n}`;
+      });
+      tabsEl.classList.toggle("single", tabs.size <= 1);
     }
 
     function show(id) {
       active = id;
-      termHost.innerHTML = "";
-      tabs.forEach((t, tid) => t.el.classList.toggle("on", tid === id));
-      const t = tabs.get(id);
-      t.term.open(termHost);
+      tabs.forEach((t, tid) => {
+        const on = tid === id;
+        t.el.classList.toggle("on", on);
+        t.pane.style.display = on ? "block" : "none";   // CSS switch, no DOM teardown
+      });
       sync();
-      t.term.focus();
+      tabs.get(id)?.term.focus();
+      ipcRenderer.send("ui:activeTab", id);   // so title-bar stats track this shell
     }
 
     function closeTab(id) {
       const t = tabs.get(id);
       if (!t) return;
+      const ids = [...tabs.keys()];
+      const idx = ids.indexOf(id);
       ipcRenderer.send("pty:kill", { id });
       t.el.remove();
+      t.pane.remove();
       t.term.dispose();
       tabs.delete(id);
       if (tabs.size === 0) return newTab();
-      if (active === id) show([...tabs.keys()].pop());
+      renumberTabs();   // relabel by position + hide × if down to one
+      // Focus the neighbour (prefer the tab to the left), not always the last tab.
+      if (active === id) {
+        const remaining = [...tabs.keys()];
+        show(remaining[Math.max(0, idx - 1)]);
+      }
     }
 
     function sync() {
@@ -202,6 +294,16 @@
 
     ipcRenderer.on("pty:data", (_e, { id, data }) => tabs.get(id)?.term.write(data));
     ipcRenderer.on("pty:exit", (_e, { id }) => { if (tabs.has(id)) closeTab(id); });
+
+    // Live resource readout for the ACTIVE TAB's shell, pushed every 2s.
+    // CPU/RAM are display-only (not selectable); only the PID can be selected.
+    const statsEl = document.getElementById("stats");
+    ipcRenderer.on("sys:stats", (_e, s) => {
+      if (!s) { statsEl.textContent = "—"; return; }
+      statsEl.innerHTML =
+        `<span class="ro">CPU ${s.cpu}% · RAM ${s.memMB}MB · PID </span>` +
+        `<span class="pid" title="Select to copy the PID">${s.pid}</span>`;
+    });
 
     // Right-click paste into the active terminal
     termHost.addEventListener("contextmenu", (e) => {
@@ -235,11 +337,13 @@
       switch (cmd) {
         case "new-tab":   newTab(); break;                       // ⌘⇧`
         case "close-tab": closeTab(active); break;               // ⌘W
-        case "next-tab": {                                       // ⌃Tab
-          const ids = [...tabs.keys()];
-          show(ids[(ids.indexOf(active) + 1) % ids.length]);
+        case "next-tab": cycleTab(1); break;                     // ⌃Tab
+        case "prev-tab": cycleTab(-1); break;                    // ⌃⇧Tab
+        case "clear-line":                                       // ⌘⌫ — wipe the whole
+          // Ctrl+E (go to end of line) then Ctrl+U (kill to start) erases the
+          // ENTIRE typed line regardless of cursor position. Scrollback untouched.
+          if (active != null) ipcRenderer.send("pty:input", { id: active, data: "\x05\x15" });
           break;
-        }
         case "clear":     t?.term.clear(); break;                // ⌘K
         case "find":      openFind(); break;                     // ⌘F
         case "zoom-in":   setFont(fontSize + 1); break;          // ⌘=
@@ -251,11 +355,61 @@
       fontSize = Math.min(24, Math.max(9, px));
       tabs.forEach((t) => { t.term.options.fontSize = fontSize; });
       sync();
+      ipcRenderer.send("ui:fontSize", fontSize);   // persist across restarts
     }
 
-    // ── Window controls ──
-    document.getElementById("fade").oninput = (e) => ipcRenderer.send("win:opacity", e.target.value / 100);
-    document.getElementById("stick").onchange = (e) => ipcRenderer.send("win:dock", e.target.checked);
+    // Deterministic ⌘+Backspace = clear whole input line. We handle it here (not
+    // just via the menu) so it fires reliably and is never confused with
+    // ⌥+Backspace, which the shell uses for delete-previous-word.
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Backspace" && e.metaKey && !e.altKey && !e.ctrlKey) {
+        e.preventDefault();
+        if (active != null) ipcRenderer.send("pty:input", { id: active, data: "\x05\x15" });
+      }
+    }, true);
+
+    // Cycle tabs in either direction (wraps around). dir = +1 next, -1 previous.
+    function cycleTab(dir) {
+      const ids = [...tabs.keys()];
+      if (!ids.length) return;
+      const i = (ids.indexOf(active) + dir + ids.length) % ids.length;
+      show(ids[i]);
+    }
+
+    const stickseg = document.getElementById("stickseg");
+    const fade = document.getElementById("fade");
+
+    // Highlight the active mode in the toolbar's segmented control.
+    function paintStick(mode) {
+      stickseg.querySelectorAll("button").forEach((b) =>
+        b.classList.toggle("on", b.dataset.mode === mode));
+    }
+
+    // Restore saved UI at startup. Font lives in the renderer; stick/opacity are
+    // mirrored here so the toolbar reflects the persisted state.
+    ipcRenderer.on("settings:init", (_e, s) => {
+      if (typeof s.fontSize === "number") {
+        fontSize = s.fontSize;
+        tabs.forEach((t) => { t.term.options.fontSize = fontSize; });
+        sync();
+      }
+      if (typeof s.stickMode === "string") paintStick(s.stickMode);
+      if (typeof s.opacity === "number") fade.value = Math.round(s.opacity * 100);
+    });
+
+    // Keep the toolbar in sync when the Settings window changes these.
+    ipcRenderer.on("win:syncMode", (_e, mode) => paintStick(mode));
+    ipcRenderer.on("win:syncOpacity", (_e, v) => { fade.value = Math.round(v * 100); });
+
+    // ── Toolbar controls — apply instantly ──
+    stickseg.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-mode]");
+      if (!btn) return;
+      paintStick(btn.dataset.mode);
+      ipcRenderer.send("win:stickMode", btn.dataset.mode);
+    });
+    fade.oninput = () => ipcRenderer.send("win:opacity", fade.value / 100);
+    document.getElementById("gear").onclick = () => ipcRenderer.send("ui:openSettings");
     document.getElementById("newtab").onclick = () => newTab();
 
     newTab(); // boot with one terminal

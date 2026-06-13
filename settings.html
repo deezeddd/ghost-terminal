@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    :root {
+      --ink: rgba(255, 255, 255, 0.88);
+      --ink-dim: rgba(255, 255, 255, 0.45);
+      --line: rgba(255, 255, 255, 0.10);
+      --tab-on: rgba(255, 255, 255, 0.14);
+      --accent: #30d158;
+    }
+    * { margin: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      display: flex; flex-direction: column;
+      font: 13px -apple-system, "SF Pro Text", sans-serif;
+      color: var(--ink);
+      background: rgba(30,30,32,0.96);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+    /* Draggable header strip (frameless window) */
+    #head {
+      -webkit-app-region: drag;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px 12px 76px;   /* clear the traffic lights */
+      border-bottom: 1px solid var(--line);
+      font-weight: 600; font-size: 14px;
+      flex: 0 0 auto;
+    }
+    #title { -webkit-app-region: drag; }
+
+    #list { flex: 1; overflow-y: auto; padding: 8px; }
+    .section-title {
+      font-size: 11px; color: var(--ink-dim); text-transform: uppercase;
+      letter-spacing: 0.6px; padding: 10px 10px 4px;
+    }
+    .row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 10px; border-radius: 8px;
+    }
+    .row:hover { background: rgba(255,255,255,0.05); }
+    .row .name { font-size: 13px; }
+    .keys {
+      font: 11.5px "SF Mono", Menlo, monospace; color: var(--ink);
+      background: rgba(255,255,255,0.08); border: 1px solid var(--line);
+      border-radius: 6px; padding: 4px 10px; min-width: 78px; text-align: center;
+      cursor: default; transition: background 0.12s, color 0.12s;
+    }
+    .row:hover .keys { background: rgba(255,255,255,0.14); }
+    .keys.capturing { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* Native segmented control for window behavior */
+    #stickseg {
+      display: flex; gap: 2px;
+      background: rgba(255,255,255,0.07); border-radius: 8px; padding: 2px;
+    }
+    #stickseg button {
+      display: flex; align-items: center; gap: 5px;
+      border: none; background: transparent; color: var(--ink-dim);
+      font-size: 11.5px; font-weight: 500; padding: 5px 11px; border-radius: 6px;
+      cursor: default; transition: background 0.13s, color 0.13s;
+    }
+    #stickseg button svg { opacity: 0.85; }
+    #stickseg button:hover { color: var(--ink); }
+    #stickseg button.on {
+      background: var(--accent); color: #fff;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+    }
+    #stickseg button.on svg { opacity: 1; }
+    #fade { width: 130px; accent-color: var(--accent); }
+    /* Staged-apply control: pick a mode, then click Apply */
+    .behavior-ctl { display: flex; align-items: center; gap: 8px; }
+    .apply {
+      border: none; border-radius: 6px; cursor: default;
+      font-size: 11.5px; font-weight: 600; padding: 5px 12px;
+      background: var(--accent); color: #fff;
+      transition: opacity 0.13s;
+    }
+    .apply:disabled { opacity: 0.35; }
+    .apply:not(:disabled):hover { filter: brightness(1.08); }
+
+    #foot {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line);
+      flex: 0 0 auto;
+    }
+    #hint { font-size: 11px; color: var(--ink-dim); }
+    button.txt {
+      border: none; background: transparent; color: var(--ink-dim);
+      border-radius: 6px; cursor: default; font-size: 12px; padding: 5px 10px;
+      -webkit-app-region: no-drag;
+    }
+    button.txt:hover { background: var(--tab-on); color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div id="head">
+    <span id="title">Settings &amp; Shortcuts</span>
+    <button class="txt" id="close" title="Close (Esc)">Done</button>
+  </div>
+
+  <div id="list">
+    <div class="section-title">Window</div>
+
+    <div class="row">
+      <span class="name">Behavior</span>
+      <div class="behavior-ctl">
+        <div id="stickseg" role="group">
+          <button data-mode="float" title="Pinned above all apps">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M9.7 1.8l4.5 4.5-1.7 1-.7-.7-2.8 2.8.5 3-1 1-2.6-2.6-3 3-.6-.6 3-3L4.1 7l1-1 3 .5L10.9 3.7l-.7-.7 1-1.2z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>
+            <span>Float</span>
+          </button>
+          <button data-mode="overlay" title="Floats over Spaces, not pinned">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.8" y="2.6" width="12.4" height="9.6" rx="1.4" stroke="currentColor" stroke-width="1.1"/><rect x="7.6" y="7.4" width="5.4" height="3.6" rx="0.9" fill="currentColor"/></svg>
+            <span>Overlay</span>
+          </button>
+          <button data-mode="normal" title="Regular app window">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2.3" y="3.3" width="11.4" height="9.4" rx="1.4" stroke="currentColor" stroke-width="1.1"/><path d="M2.3 6h11.4" stroke="currentColor" stroke-width="1.1"/></svg>
+            <span>Normal</span>
+          </button>
+        </div>
+        <button id="apply" class="apply" disabled>Apply</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="name">Opacity</span>
+      <input id="fade" type="range" min="25" max="100" value="100" />
+    </div>
+
+    <div class="section-title">Keyboard Shortcuts</div>
+    <div id="kb-list"></div>
+  </div>
+
+  <div id="foot">
+    <span id="hint">Click a shortcut, then press the new keys · Esc to cancel</span>
+    <button class="txt" id="reset">Reset to defaults</button>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require("electron");
+    const kbList = document.getElementById("kb-list");
+    let capturing = null;
+
+    function prettyAccel(a) {
+      if (!a) return "—";
+      return a.replace(/CommandOrControl|Command|Cmd/g, "⌘")
+              .replace(/Control|Ctrl/g, "⌃")
+              .replace(/Option|Alt/g, "⌥")
+              .replace(/Shift/g, "⇧")
+              .replace(/\+/g, "");
+    }
+
+    function render(list) {
+      kbList.innerHTML = "";
+      for (const a of list) {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `<span class="name"></span><span class="keys"></span>`;
+        row.querySelector(".name").textContent = a.label;
+        const keys = row.querySelector(".keys");
+        keys.textContent = prettyAccel(a.accelerator);
+        keys.dataset.id = a.id;
+        keys.onclick = () => startCapture(keys);
+        kbList.appendChild(row);
+      }
+    }
+
+    function startCapture(el) {
+      cancelCapture();
+      capturing = el;
+      el.classList.add("capturing");
+      el.textContent = "Press keys…";
+    }
+    function cancelCapture() {
+      if (capturing) { capturing.classList.remove("capturing"); capturing = null; }
+    }
+
+    function eventToAccel(e) {
+      const mods = [];
+      if (e.metaKey) mods.push("Cmd");
+      if (e.ctrlKey) mods.push("Ctrl");
+      if (e.altKey) mods.push("Alt");
+      if (e.shiftKey) mods.push("Shift");
+      let key = e.key;
+      if (["Meta", "Control", "Alt", "Shift"].includes(key)) return null;
+      const map = { " ": "Space", Backspace: "Backspace", Tab: "Tab", Escape: "Escape",
+                    ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right" };
+      key = map[key] || (key.length === 1 ? key.toUpperCase() : key);
+      return [...mods, key].join("+");
+    }
+
+    document.addEventListener("keydown", async (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (capturing) { cancelCapture(); render(await ipcRenderer.invoke("kb:list")); }
+        else window.close();
+        return;
+      }
+      if (!capturing) return;
+      e.preventDefault();
+      const accel = eventToAccel(e);
+      if (!accel) return;
+      const id = capturing.dataset.id;
+      capturing = null;
+      render(await ipcRenderer.invoke("kb:set", { id, accelerator: accel }));
+    }, true);
+
+    document.getElementById("close").onclick = () => window.close();
+    document.getElementById("reset").onclick = async () => render(await ipcRenderer.invoke("kb:reset"));
+
+    // ── Window section ──
+    // Behavior is STAGED: clicking a mode just highlights it; nothing changes
+    // until Apply. Opacity applies live. appliedMode tracks what's actually active.
+    const stickseg = document.getElementById("stickseg");
+    const applyBtn = document.getElementById("apply");
+    const fade = document.getElementById("fade");
+    let appliedMode = "float";
+    let stagedMode = "float";
+
+    function paintStick(mode) {
+      stickseg.querySelectorAll("button").forEach((b) =>
+        b.classList.toggle("on", b.dataset.mode === mode));
+    }
+    function refreshApply() { applyBtn.disabled = (stagedMode === appliedMode); }
+
+    stickseg.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-mode]");
+      if (!btn) return;
+      stagedMode = btn.dataset.mode;
+      paintStick(stagedMode);          // highlight the staged choice
+      refreshApply();                  // enable Apply only if it differs
+    });
+    applyBtn.onclick = () => {
+      if (stagedMode === appliedMode) return;
+      appliedMode = stagedMode;
+      ipcRenderer.send("win:stickMode", appliedMode);
+      refreshApply();
+    };
+    fade.oninput = () => ipcRenderer.send("win:opacity", fade.value / 100);
+
+    // If the mode/opacity is changed from the toolbar, reflect it here.
+    ipcRenderer.on("win:syncMode", (_e, mode) => {
+      appliedMode = stagedMode = mode; paintStick(mode); refreshApply();
+    });
+    ipcRenderer.on("win:syncOpacity", (_e, v) => { fade.value = Math.round(v * 100); });
+
+    // Load current window settings + shortcuts.
+    (async () => {
+      const s = await ipcRenderer.invoke("settings:get");
+      if (s) {
+        appliedMode = stagedMode = s.stickMode || "float";
+        paintStick(appliedMode);
+        fade.value = Math.round((s.opacity ?? 1) * 100);
+        refreshApply();
+      }
+      render(await ipcRenderer.invoke("kb:list"));
+    })();
+  </script>
+</body>
+</html>
