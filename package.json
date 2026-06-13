@@ -1,0 +1,19 @@
+{
+  "name": "ghost-term",
+  "version": "1.0.0",
+  "description": "Transparent always-on-top floating terminal for running Claude Code",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "@electron/rebuild": "^3.6.0"
+  },
+  "dependencies": {
+    "@xterm/xterm": "^5.5.0",
+    "@xterm/addon-fit": "^0.10.0",
+    "node-pty": "^1.0.0",
+    "@xterm/addon-search": "^0.15.0"
+  }
+}

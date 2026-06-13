@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css" />
+  <style>
+    :root {
+      --ink: rgba(255, 255, 255, 0.85);
+      --ink-dim: rgba(255, 255, 255, 0.45);
+      --line: rgba(255, 255, 255, 0.10);
+      --tab-on: rgba(255, 255, 255, 0.14);
+      --tab-off: transparent;
+      --accent: #30d158; /* macOS system green */
+    }
+    * { margin: 0; box-sizing: border-box; }
+    html, body { height: 100%; background: transparent; overflow: hidden; }
+    body {
+      display: flex; flex-direction: column;
+      font: 12px -apple-system, "SF Pro Text", sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Title bar: drag region, native traffic lights live at the left ── */
+    #bar {
+      height: 36px; flex: 0 0 36px;
+      display: flex; align-items: center;
+      padding: 0 12px 0 76px;           /* left space clears the traffic lights */
+      -webkit-app-region: drag;
+      border-bottom: 1px solid var(--line);
+      gap: 4px;
+    }
+    #tabs { display: flex; gap: 4px; -webkit-app-region: no-drag; overflow: hidden; }
+    .tab {
+      display: flex; align-items: center; gap: 6px;
+      height: 24px; padding: 0 10px;
+      border-radius: 6px;
+      background: var(--tab-off);
+      color: var(--ink-dim);
+      font-size: 11.5px; white-space: nowrap;
+      cursor: default; user-select: none;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .tab.on { background: var(--tab-on); color: var(--ink); }
+    .tab .x {
+      width: 14px; height: 14px; border-radius: 4px;
+      display: none; align-items: center; justify-content: center;
+      font-size: 12px; line-height: 1;
+    }
+    .tab:hover .x { display: flex; }
+    .tab .x:hover { background: rgba(255,255,255,0.18); }
+    #newtab {
+      width: 24px; height: 24px; border-radius: 6px;
+      border: none; background: transparent; color: var(--ink-dim);
+      font-size: 15px; cursor: default; -webkit-app-region: no-drag;
+    }
+    #newtab:hover { background: var(--tab-on); color: var(--ink); }
+
+    #spacer { flex: 1; }
+    #controls {
+      display: flex; align-items: center; gap: 10px;
+      -webkit-app-region: no-drag; color: var(--ink-dim);
+    }
+    #controls label { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+    /* macOS-style mini switch */
+    .switch { position: relative; width: 26px; height: 16px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .knob {
+      position: absolute; inset: 0; border-radius: 8px;
+      background: rgba(255,255,255,0.22); transition: background 0.15s;
+    }
+    .knob::after {
+      content: ""; position: absolute; top: 2px; left: 2px;
+      width: 12px; height: 12px; border-radius: 50%;
+      background: #fff; transition: transform 0.15s;
+    }
+    .switch input:checked + .knob { background: var(--accent); }
+    .switch input:checked + .knob::after { transform: translateX(10px); }
+    #fade { width: 70px; accent-color: var(--accent); }
+
+    /* ── Find bar (Cmd+F) ── */
+    #findbar {
+      display: none; flex: 0 0 34px;
+      align-items: center; gap: 8px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    #findbar.open { display: flex; }
+    #findinput {
+      flex: 0 0 220px; height: 22px;
+      border-radius: 6px; border: 1px solid var(--line);
+      background: rgba(0,0,0,0.25); color: var(--ink);
+      padding: 0 8px; font-size: 12px; outline: none;
+    }
+    #findinput:focus { border-color: var(--accent); }
+    #findbar button {
+      border: none; background: transparent; color: var(--ink-dim);
+      width: 22px; height: 22px; border-radius: 5px; cursor: default;
+    }
+    #findbar button:hover { background: var(--tab-on); color: var(--ink); }
+
+    #term { flex: 1; min-height: 0; padding: 6px 10px 10px; }
+    .xterm, .xterm-viewport { background: transparent !important; }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <div id="tabs"></div>
+    <button id="newtab" title="New Terminal ⌘⇧`">+</button>
+    <div id="spacer"></div>
+    <div id="controls">
+      <label title="Snap to top of current screen">
+        stick
+        <span class="switch"><input id="stick" type="checkbox" checked /><span class="knob"></span></span>
+      </label>
+      <input id="fade" type="range" min="25" max="100" value="100" title="Window opacity" />
+    </div>
+  </div>
+
+  <div id="findbar">
+    <input id="findinput" placeholder="Find" />
+    <button id="findprev" title="Previous">‹</button>
+    <button id="findnext" title="Next">›</button>
+    <button id="findclose" title="Close (Esc)">✕</button>
+  </div>
+
+  <div id="term"></div>
+
+  <script>
+    const { ipcRenderer, clipboard } = require("electron");
+    const { Terminal } = require("@xterm/xterm");
+    const { FitAddon } = require("@xterm/addon-fit");
+    const { SearchAddon } = require("@xterm/addon-search");
+
+    const termHost = document.getElementById("term");
+    const tabsEl = document.getElementById("tabs");
+    let fontSize = 13;
+    const tabs = new Map(); // id -> { term, fit, search, el }
+    let active = null;
+
+    const theme = {
+      background: "rgba(0,0,0,0)",
+      foreground: "rgba(255,255,255,0.88)",
+      cursor: "#30d158",
+      selectionBackground: "rgba(48,209,88,0.30)",
+    };
+
+    async function newTab() {
+      const id = await ipcRenderer.invoke("pty:create");
+      const term = new Terminal({
+        fontFamily: "SF Mono, Menlo, monospace",
+        fontSize, cursorBlink: true, allowTransparency: true,
+        macOptionIsMeta: true, theme,
+      });
+      const fit = new FitAddon();
+      const search = new SearchAddon();
+      term.loadAddon(fit);
+      term.loadAddon(search);
+
+      term.onData((d) => ipcRenderer.send("pty:input", { id, data: d }));
+      // iTerm2-style: selecting copies, right-click pastes
+      term.onSelectionChange(() => { const s = term.getSelection(); if (s) clipboard.writeText(s); });
+
+      const el = document.createElement("div");
+      el.className = "tab";
+      el.innerHTML = `<span>zsh ${id}</span><span class="x">×</span>`;
+      el.onclick = (e) => e.target.className === "x" ? closeTab(id) : show(id);
+      tabsEl.appendChild(el);
+
+      tabs.set(id, { term, fit, search, el });
+      show(id);
+    }
+
+    function show(id) {
+      active = id;
+      termHost.innerHTML = "";
+      tabs.forEach((t, tid) => t.el.classList.toggle("on", tid === id));
+      const t = tabs.get(id);
+      t.term.open(termHost);
+      sync();
+      t.term.focus();
+    }
+
+    function closeTab(id) {
+      const t = tabs.get(id);
+      if (!t) return;
+      ipcRenderer.send("pty:kill", { id });
+      t.el.remove();
+      t.term.dispose();
+      tabs.delete(id);
+      if (tabs.size === 0) return newTab();
+      if (active === id) show([...tabs.keys()].pop());
+    }
+
+    function sync() {
+      const t = tabs.get(active);
+      if (!t) return;
+      t.fit.fit();
+      ipcRenderer.send("pty:resize", { id: active, cols: t.term.cols, rows: t.term.rows });
+    }
+    window.addEventListener("resize", sync);
+
+    ipcRenderer.on("pty:data", (_e, { id, data }) => tabs.get(id)?.term.write(data));
+    ipcRenderer.on("pty:exit", (_e, { id }) => { if (tabs.has(id)) closeTab(id); });
+
+    // Right-click paste into the active terminal
+    termHost.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      const text = clipboard.readText();
+      if (text && active != null) ipcRenderer.send("pty:input", { id: active, data: text });
+    });
+
+    // ── Find bar (Cmd+F) ──
+    const findbar = document.getElementById("findbar");
+    const findinput = document.getElementById("findinput");
+    const findOpts = { decorations: { activeMatchBackground: "#30d158", matchBackground: "rgba(48,209,88,0.35)" } };
+    function openFind() { findbar.classList.add("open"); findinput.focus(); findinput.select(); }
+    function closeFind() {
+      findbar.classList.remove("open");
+      tabs.get(active)?.search.clearDecorations();
+      tabs.get(active)?.term.focus();
+    }
+    findinput.oninput = () => tabs.get(active)?.search.findNext(findinput.value, findOpts);
+    findinput.onkeydown = (e) => {
+      if (e.key === "Enter") tabs.get(active)?.search[e.shiftKey ? "findPrevious" : "findNext"](findinput.value, findOpts);
+      if (e.key === "Escape") closeFind();
+    };
+    document.getElementById("findnext").onclick = () => tabs.get(active)?.search.findNext(findinput.value, findOpts);
+    document.getElementById("findprev").onclick = () => tabs.get(active)?.search.findPrevious(findinput.value, findOpts);
+    document.getElementById("findclose").onclick = closeFind;
+
+    // ── Shortcuts routed from the app menu (Antigravity keybindings) ──
+    ipcRenderer.on("kb", (_e, cmd) => {
+      const t = tabs.get(active);
+      switch (cmd) {
+        case "new-tab":   newTab(); break;                       // ⌘⇧`
+        case "close-tab": closeTab(active); break;               // ⌘W
+        case "next-tab": {                                       // ⌃Tab
+          const ids = [...tabs.keys()];
+          show(ids[(ids.indexOf(active) + 1) % ids.length]);
+          break;
+        }
+        case "clear":     t?.term.clear(); break;                // ⌘K
+        case "find":      openFind(); break;                     // ⌘F
+        case "zoom-in":   setFont(fontSize + 1); break;          // ⌘=
+        case "zoom-out":  setFont(fontSize - 1); break;          // ⌘-
+        case "zoom-reset": setFont(13); break;                   // ⌘0
+      }
+    });
+    function setFont(px) {
+      fontSize = Math.min(24, Math.max(9, px));
+      tabs.forEach((t) => { t.term.options.fontSize = fontSize; });
+      sync();
+    }
+
+    // ── Window controls ──
+    document.getElementById("fade").oninput = (e) => ipcRenderer.send("win:opacity", e.target.value / 100);
+    document.getElementById("stick").onchange = (e) => ipcRenderer.send("win:dock", e.target.checked);
+    document.getElementById("newtab").onclick = () => newTab();
+
+    newTab(); // boot with one terminal
+  </script>
+</body>
+</html>
